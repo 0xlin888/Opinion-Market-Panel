@@ -1,0 +1,1067 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Opinion Market Dashboard</title>
+    <style>
+        /* --- 1. CSS 变量 (默认 Dark) --- */
+        :root {
+            --bg-body: #0f172a; --bg-card: #1e293b; --text-main: #f1f5f9; --text-sub: #94a3b8;
+            --border: #334155; --hover-row: #2d3748; --input-bg: #1e293b; --input-border: #475569;
+            --btn-bg-gray: #334155; --btn-text-gray: #cbd5e0; --btn-border-gray: #475569;
+            --green-bg-light: rgba(16, 185, 129, 0.15); --green-border: rgba(16, 185, 129, 0.3);
+            --red-bg-light: rgba(239, 68, 68, 0.15); --red-border: rgba(239, 68, 68, 0.3);
+            --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.5); --shadow-float: 0 20px 50px rgba(0,0,0,0.9);
+            --depth-bg: #111827; --depth-header: #9ca3af; --depth-text-val: #f3f4f6; 
+            --green-primary: #10b981; --red-primary: #ef4444; --brand-blue: #3b82f6;
+            --vol-tag-bg: rgba(245, 158, 11, 0.15); --vol-tag-text: #fbbf24; --vol-tag-border: rgba(245, 158, 11, 0.3);
+            --badge-info-bg: rgba(59, 130, 246, 0.2); --badge-info-text: #60a5fa;
+        }
+
+        [data-theme="light"] {
+            --bg-body: #f1f5f9; --bg-card: #ffffff; --text-main: #0f172a; --text-sub: #64748b;
+            --border: #e2e8f0; --hover-row: #f8fafc; --input-bg: #ffffff; --input-border: #cbd5e0;
+            --btn-bg-gray: #f1f5f9; --btn-text-gray: #64748b; --btn-border-gray: #e2e8f0;
+            --green-bg-light: #ecfdf5; --green-border: #a7f3d0; --red-bg-light: #fef2f2; --red-border: #fecaca;
+            --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1); --shadow-float: 0 15px 40px rgba(0,0,0,0.2);
+            --vol-tag-bg: #fffbeb; --vol-tag-text: #d97706; --vol-tag-border: #fcd34d;
+            --badge-info-bg: #eff6ff; --badge-info-text: #2563eb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body); color: var(--text-main); padding: 20px; margin: 0;
+            transition: background-color 0.3s, color 0.3s; scroll-behavior: smooth;
+        }
+
+        .dim-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7);
+            z-index: 9000; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; backdrop-filter: blur(4px);
+        }
+        body:has(.action-wrapper.is-group:hover) .dim-overlay { opacity: 1; pointer-events: auto; }
+
+        #progress-container { position: fixed; top: 0; left: 0; width: 100%; height: 3px; background: transparent; z-index: 20000; pointer-events: none; }
+        #progress-bar { height: 100%; background: var(--brand-blue); width: 0%; transition: width 0.2s ease; box-shadow: 0 0 10px var(--brand-blue); }
+
+        .container { max-width: 1200px; margin: 0 auto; margin-top: 10px; position: relative; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; position: relative; z-index: 2; }
+        .header-left { display: flex; align-items: center; gap: 15px; }
+        h1 { margin: 0; font-size: 22px; font-weight: 800; color: var(--text-main); letter-spacing: -0.5px; white-space: nowrap; }
+        
+        .settings-group { display: flex; gap: 10px; }
+        .icon-btn-toggle {
+            background: var(--btn-bg-gray); border: 1px solid var(--btn-border-gray); color: var(--text-main);
+            padding: 8px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+        }
+        .icon-btn-toggle:hover { filter: brightness(1.1); }
+        .icon-svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+        .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .search-input { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-main); font-size: 13px; width: 200px; outline: none; transition: border 0.2s; }
+        .search-input:focus { border-color: var(--brand-blue); }
+        .sort-select { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--input-border); background-color: var(--input-bg); color: var(--text-main); font-size: 13px; font-weight: 600; cursor: pointer; outline: none; }
+
+        .market-table { background: var(--bg-card); border-radius: 16px; box-shadow: var(--shadow-card); border: 1px solid var(--border); overflow: visible; position: relative; z-index: 1; }
+        .table-head { display: grid; grid-template-columns: 50px 1fr 600px; padding: 16px 24px; border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; }
+        .table-row { display: grid; grid-template-columns: 50px 1fr 600px; padding: 20px 24px; border-bottom: 1px solid var(--border); align-items: flex-start; position: relative; z-index: 1; transition: background 0.15s; background-color: var(--bg-card); }
+        .table-row:last-child { border-bottom: none; }
+        .table-row:hover { background-color: var(--hover-row); z-index: 9001; transform: scale(1); }
+
+        .col-rank { font-size: 14px; font-weight: 700; color: var(--text-sub); margin-top: 12px; opacity: 0.5; }
+        .rank-top { color: #f59e0b; opacity: 1; }
+        .col-main { display: flex; align-items: flex-start; gap: 16px; overflow: hidden; padding-right: 20px; margin-top: 6px; }
+        .market-icon { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: var(--bg-body); flex-shrink: 0; }
+        .title-group { display: flex; flex-direction: column; gap: 8px; overflow: hidden; width: 100%; }
+        .market-title-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .market-title { font-size: 16px; font-weight: 700; color: var(--text-main); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .icon-btn { background: none; border: none; cursor: pointer; padding: 0; color: var(--text-sub); transition: all 0.2s; flex-shrink: 0; display: flex; }
+        .icon-btn:hover { color: var(--brand-blue); transform: scale(1.1); }
+        .copy-success { color: var(--green-primary) !important; }
+
+        .meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .tags { display: flex; gap: 6px; }
+        .tag { font-size: 10px; background: var(--btn-bg-gray); color: var(--text-sub); padding: 2px 8px; border-radius: 4px; font-weight: 600; text-transform: uppercase; border: 1px solid var(--border); }
+        .vol-tag { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; background: var(--vol-tag-bg); color: var(--vol-tag-text); border: 1px solid var(--vol-tag-border); padding: 3px 8px; border-radius: 6px; width: fit-content; }
+        .vol-val-highlight { font-family: "SF Mono", monospace; font-weight: 800; }
+        .btn-rules-trigger { font-size: 10px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-sub); padding: 2px 8px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: all 0.2s; }
+        .btn-rules-trigger:hover { border-color: var(--text-sub); color: var(--text-main); }
+
+        .col-actions { display: flex; justify-content: flex-end; position: relative; width: 100%; }
+        .action-wrapper { width: 100%; padding: 4px; border-radius: 12px; position: relative; transition: background 0.2s; border: 1px solid transparent; }
+        .action-wrapper.is-group:hover { background: var(--bg-card); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+
+        .split-wrapper { display: flex; gap: 10px; width: 100%; }
+        .split-block { flex: 1; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .theme-yes { border-color: var(--green-border); }
+        .theme-yes .block-btn { background-color: var(--green-bg-light); color: var(--green-primary); }
+        .theme-no { border-color: var(--red-border); }
+        .theme-no .block-btn { background-color: var(--red-bg-light); color: var(--red-primary); }
+
+        .block-btn { text-align: center; padding: 8px 4px; font-weight: 800; font-size: 15px; line-height: 1.2; border-bottom: 1px solid rgba(0,0,0,0.05); }
+        .btn-label-small { display: block; font-size: 9px; opacity: 0.7; font-weight: 700; margin-bottom: 2px; text-transform: uppercase; }
+
+        .block-depth { background-color: var(--depth-bg); padding: 6px 10px; display: flex; flex-direction: column; justify-content: center; min-height: 55px; }
+        .depth-pro-table { width: 100%; display: grid; grid-template-columns: 0.7fr 1.1fr 1.2fr; font-family: "Menlo", "Consolas", "Roboto Mono", monospace; font-size: 12px; row-gap: 3px; color: var(--depth-text-val); }
+        .depth-head { color: var(--depth-header); font-size: 12px; font-weight: 600; margin-bottom: 1px; }
+        .align-left { text-align: left; } .align-right { text-align: right; }
+        .cell-price { font-weight: 700; font-size: 12px; }
+        .row-ask .cell-price { color: var(--red-primary); } .row-bid .cell-price { color: var(--green-primary); }
+        .cell-size { color: #f3f4f6; text-align: right; font-size: 12px; } .cell-total { color: #9ca3af; text-align: right; font-size: 12px; }
+        .spread-row { grid-column: 1 / -1; background-color: #1f2937; border-radius: 2px; padding: 2px 6px; margin: 2px 0; display: flex; justify-content: space-between; align-items: center; color: #9ca3b8; font-size: 12px; font-weight: 600; }
+        .spread-val { color: #e5e7eb; font-weight: 700; font-size: 12px; }
+        
+        /* Loading Text with Animation */
+        .loading-text { font-size: 10px; color: #6b7280; font-style: italic; width: 100%; text-align: center; padding: 15px 0; animation: blink 1.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .option-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; padding-left: 2px; }
+        .option-img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: #eee; flex-shrink: 0; }
+        .option-title { font-size: 13px; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+        .icon-crown { width: 14px; height: 14px; fill: #fbbf24; margin-right: 2px; }
+
+        .btn-toggle-options { width: 100%; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-sub); padding: 8px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.2s; }
+        .btn-toggle-options:hover { background: var(--hover-row); color: var(--text-main); }
+        .btn-toggle-options svg { transition: transform 0.3s; }
+        .btn-toggle-options.open svg { transform: rotate(180deg); }
+        
+        .group-controls-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .group-sort-control { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border); }
+        .btn-toggle-options-wrapper { flex: 1; }
+
+        .expand-container { display: none; flex-direction: column; gap: 16px; margin-top: 10px; padding: 12px; background: var(--hover-row); border-radius: 10px; border: 1px solid var(--border); }
+        .expand-container.show { display: flex; animation: slideDown 0.3s ease; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        .expand-item-row { display: flex; flex-direction: column; gap: 4px; }
+        
+        .group-sort-label { font-size: 11px; font-weight: 600; color: var(--text-sub); text-transform: uppercase; white-space: nowrap; }
+        .group-sort-select { flex: 1; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-main); font-size: 11px; font-weight: 600; cursor: pointer; outline: none; }
+        .group-sort-select:focus { border-color: var(--brand-blue); }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); z-index: 20000; display: none; justify-content: center; align-items: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-content { background: var(--bg-card); width: 90%; max-width: 600px; border-radius: 16px; padding: 30px; box-shadow: var(--shadow-float); display: flex; flex-direction: column; max-height: 80vh; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+        .modal-title { font-size: 18px; font-weight: 800; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90%; }
+        .modal-body { font-size: 15px; line-height: 1.7; color: var(--text-main); overflow-y: auto; white-space: pre-wrap; }
+        .loading { text-align: center; padding: 60px; color: var(--text-sub); }
+        .error-box { text-align: center; padding: 40px; color: var(--red-primary); border: 1px dashed var(--red-primary); border-radius: 12px; background: var(--red-bg-light); }
+        .scroll-btn-group { position: fixed; bottom: 30px; right: 30px; display: flex; flex-direction: column; gap: 10px; z-index: 20000; }
+        .scroll-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main); box-shadow: 0 4px 10px rgba(0,0,0,0.15); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.2s, background 0.2s; }
+        .scroll-btn:hover { transform: translateY(-2px); background: var(--hover-row); }
+        .scroll-btn svg { width: 20px; height: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="dim-overlay"></div>
+<div id="progress-container"><div id="progress-bar"></div></div>
+
+<div class="scroll-btn-group">
+    <button class="scroll-btn" onclick="scrollToTop()" title="To Top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg></button>
+    <button class="scroll-btn" onclick="scrollToBottom()" title="To Bottom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+
+<div class="container">
+    <div class="header">
+        <div class="header-left">
+            <h1 data-i18n="app_title">Opinion Market</h1>
+            <a href="https://x.com/0xlin168" target="_blank" class="icon-btn-toggle" title="Follow on X (Twitter)" style="display: flex; align-items: center; justify-content: center;">
+                <img src="https://abs.twimg.com/favicons/twitter.3.ico" alt="Twitter" style="width: 20px; height: 20px; object-fit: contain;">
+            </a>
+            <div class="settings-group">
+                <button class="icon-btn-toggle" onclick="toggleTheme()" title="Toggle Theme"><svg class="icon-svg" id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg></button>
+                <button class="icon-btn-toggle" onclick="toggleLanguage()" title="Switch Language"><span id="lang-text" style="font-size:12px; font-weight:700; width:20px; text-align:center;">EN</span></button>
+            </div>
+        </div>
+
+        <div class="controls">
+            <input type="text" id="search-input" class="search-input" placeholder="Search..." oninput="renderList()">
+            <select id="sort-select" class="sort-select" onchange="renderList()">
+                <option value="vol_24h" selected data-i18n="sort_vol_24h">🔥 24H Volume</option>
+                <option value="vol_7d" data-i18n="sort_vol_7d">📅 7D Volume</option>
+                <option value="vol_total" data-i18n="sort_vol_total">💰 Total Volume</option>
+                <option value="newest" data-i18n="sort_newest">🆕 Created: Newest</option>
+                <option value="end_soon" data-i18n="sort_end_soon">⏳ Ending: Soonest</option>
+                <option value="prob_desc" data-i18n="sort_prob_desc">🎯 Max Certainty</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="market-table">
+        <div class="table-head">
+            <div>#</div>
+            <div data-i18n="col_market">Market & Info</div>
+            <div style="text-align: right;" data-i18n="col_depth">Order Books</div>
+        </div>
+        <div id="list-container">
+            <div class="loading" data-i18n="msg_waiting">Waiting for data...</div>
+        </div>
+    </div>
+</div>
+
+<div id="rulesModal" class="modal-overlay" onclick="closeRules(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div id="modalTitle" class="modal-title">Market Rules</div>
+            <button style="border:none;background:none;font-size:28px;color:var(--text-sub);cursor:pointer;" onclick="closeRules()">×</button>
+        </div>
+        <div id="modalBody" class="modal-body">Loading...</div>
+    </div>
+</div>
+
+
+<script>
+    const TRENDING_URL = "https://proxy.opinion.trade:8443/api/bsc/api/v2/topic?labelId=&keywords=&sortBy=5&chainId=56&limit=12&status=2&isShow=1&topicType=2&page=1&indicatorType=0";
+    const DEPTH_BASE_URL = "https://proxy.opinion.trade:8443/api/bsc/api/v2/order/market/depth";
+
+    let allMarketData = [];
+    let currentRenderData = []; 
+    let currentLang = localStorage.getItem('om_lang') || 'zh'; 
+    let currentTheme = localStorage.getItem('om_theme') || 'dark'; 
+    let observer; // IntersectionObserver 实例
+
+    const i18n = {
+        en: {
+            app_title: "Opinion Market", col_market: "Market & Info", col_depth: "Order Books",
+            sort_vol_24h: "🔥 24H Volume", sort_vol_7d: "📅 7D Volume", sort_vol_total: "💰 Total Volume",
+            sort_newest: "➕ Newest", sort_end_soon: "⏳ Ending Soon", sort_prob_desc: "🎯 Max Certainty",
+            btn_rules: "Rules", label_top: "Top", label_options: "Options", 
+            msg_loading: "Loading...", msg_waiting: "Waiting for data...", msg_no_data: "No matches found",
+            depth_price: "Price", depth_size: "Size", depth_total: "Total (USD)",
+            depth_spread: "Spread",
+            search_placeholder: "Search Title...", 
+            vol_label_24h: "24H Vol", vol_label_7d: "7D Vol", vol_label_total: "Total Vol",
+            btn_show_more: "Show More", btn_show_less: "Show Less",
+            group_sort_label: "Sort", group_sort_prob: "🎯 Certainty", group_sort_depth: "💧 Depth", group_sort_spread: "📊 Spread"
+        },
+        zh: {
+            app_title: "Opinion 市场看板", col_market: "市场信息", col_depth: "订单薄",
+            sort_vol_24h: "🔥 24小时交易量", sort_vol_7d: "📅 7天交易量", sort_vol_total: "💰 总交易量",
+            sort_newest: "➕ 最新创建", sort_end_soon: "⏳ 结束时间", sort_prob_desc: "🎯 最高胜率",
+            btn_rules: "规则", label_top: "热门", label_options: "选项", 
+            msg_loading: "加载中...", msg_waiting: "等待数据...", msg_no_data: "未找到匹配项",
+            depth_price: "价格", depth_size: "Shares", depth_total: "总额 (USD)",
+            depth_spread: "价差",
+            search_placeholder: "搜索标题...", 
+            vol_label_24h: "24小时交易量", vol_label_7d: "7天交易量", vol_label_total: "总交易量",
+            btn_show_more: "展开更多选项", btn_show_less: "收起选项",
+            group_sort_label: "排序", group_sort_prob: "🎯 胜率", group_sort_depth: "💧 深度", group_sort_spread: "📊 价差"
+        }
+    };
+
+    function applyTheme() {
+        document.documentElement.setAttribute('data-theme', currentTheme);
+        const svg = document.getElementById('theme-icon');
+        if (currentTheme === 'dark') {
+            svg.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+        } else {
+            svg.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
+        }
+    }
+    function toggleTheme() {
+        currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+        localStorage.setItem('om_theme', currentTheme);
+        applyTheme();
+    }
+
+    function t(key) { return i18n[currentLang][key] || key; }
+    function applyLanguage() {
+        document.getElementById('lang-text').innerText = currentLang === 'zh' ? '中' : 'EN';
+        document.getElementById('search-input').placeholder = t('search_placeholder');
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            el.innerText = t(key);
+        });
+        if (allMarketData.length > 0) renderList();
+    }
+    function toggleLanguage() {
+        currentLang = currentLang === 'zh' ? 'en' : 'zh';
+        localStorage.setItem('om_lang', currentLang);
+        applyLanguage();
+    }
+    function scrollToTop() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function scrollToBottom() { window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }); }
+
+    applyTheme();
+    applyLanguage();
+
+    const toPercent = (num) => (num === null || num === undefined || num === '') ? '--' : (parseFloat(num) * 100).toFixed(1);
+    const formatVolume = (num) => {
+        const n = parseFloat(num);
+        if (isNaN(n)) return '$0';
+        if (n >= 1000000) return '$' + (n / 1000000).toFixed(2) + 'M';
+        if (n >= 1000) return '$' + (n / 1000).toFixed(0) + 'K';
+        return '$' + n.toLocaleString('en-US', {maximumFractionDigits: 0});
+    };
+
+    function copyTitle(text, btn) {
+        navigator.clipboard.writeText(text).then(() => {
+            btn.classList.add('copy-success');
+            setTimeout(() => { btn.classList.remove('copy-success'); }, 1000);
+        });
+    }
+
+    async function toggleOptions(btn, containerId) {
+        const container = document.getElementById(containerId);
+        const isHidden = container.style.display === 'none' || container.style.display === '';
+        
+        if (isHidden) {
+            container.style.display = 'flex';
+            container.classList.add('show');
+            btn.classList.add('open');
+            btn.innerHTML = `${t('btn_show_less')} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>`;
+            
+            // Add new items to observer
+            const wrappers = container.querySelectorAll('.lazy-depth-wrapper');
+            wrappers.forEach(el => observer.observe(el));
+        } else {
+            container.style.display = 'none';
+            container.classList.remove('show');
+            btn.classList.remove('open');
+            const count = btn.dataset.count;
+            btn.innerHTML = `${t('btn_show_more')} (${count}) <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>`;
+            
+            // Stop observing hidden items
+            const wrappers = container.querySelectorAll('.lazy-depth-wrapper');
+            wrappers.forEach(el => {
+                observer.unobserve(el);
+                stopRefresh(el);
+            });
+        }
+    }
+
+    function getBestOrder(orders, isBid) {
+        if (!orders || orders.length === 0) return null;
+        const groupMap = new Map();
+        orders.forEach(o => {
+            const rawPrice = parseFloat(o[0]);
+            const size = parseFloat(o[1]);
+            const p100 = rawPrice * 100;
+            const key = p100.toFixed(1); 
+            if (!groupMap.has(key)) groupMap.set(key, 0);
+            groupMap.set(key, groupMap.get(key) + size);
+        });
+        const aggregated = Array.from(groupMap, ([pStr, s]) => ({ p: parseFloat(pStr), s }));
+        if (isBid) aggregated.sort((a, b) => b.p - a.p);
+        else aggregated.sort((a, b) => a.p - b.p);
+        return aggregated[0];
+    }
+
+    async function fetchOrderBook(questionId, pos, type) {
+        const url = `${DEPTH_BASE_URL}?symbol_types=${type}&question_id=${questionId}&symbol=${pos}&chainId=56`;
+        try {
+            const res = await fetch(url, { cache: 'no-store' });
+            const json = await res.json();
+            
+            // 检查API错误响应
+            if (json.errno && json.errno !== 0) {
+                console.warn('fetchOrderBook error:', json.errno, json.errmsg);
+                return { buy1: null, sell1: null };
+            }
+            
+            const data = json.data || json.result || json; 
+            const buy1 = getBestOrder(data.bids, true);  
+            const sell1 = getBestOrder(data.asks, false);
+            return { buy1, sell1 };
+        } catch (e) {
+            return { buy1: null, sell1: null };
+        }
+    }
+
+    const fmtPrice = (p) => (p !== undefined && p !== null && !isNaN(p)) ? p.toFixed(1) : '-';
+    const fmtSize = (s) => (s === undefined || s === null || isNaN(s)) ? '-' : s.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtTotal = (p, s) => {
+        if (p !== undefined && p !== null && s !== undefined && s !== null) {
+            const rawPrice = p / 100; 
+            const val = rawPrice * s; 
+            return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        return '-';
+    };
+
+    // 计算深度：YES和NO的buy1和sell1的挂单金额之和
+    function calculateDepth(yesDepth, noDepth) {
+        let total = 0;
+        if (yesDepth && yesDepth.buy1 && yesDepth.buy1.p && yesDepth.buy1.s) {
+            const rawPrice = yesDepth.buy1.p / 100;
+            total += rawPrice * yesDepth.buy1.s;
+        }
+        if (yesDepth && yesDepth.sell1 && yesDepth.sell1.p && yesDepth.sell1.s) {
+            const rawPrice = yesDepth.sell1.p / 100;
+            total += rawPrice * yesDepth.sell1.s;
+        }
+        if (noDepth && noDepth.buy1 && noDepth.buy1.p && noDepth.buy1.s) {
+            const rawPrice = noDepth.buy1.p / 100;
+            total += rawPrice * noDepth.buy1.s;
+        }
+        if (noDepth && noDepth.sell1 && noDepth.sell1.p && noDepth.sell1.s) {
+            const rawPrice = noDepth.sell1.p / 100;
+            total += rawPrice * noDepth.sell1.s;
+        }
+        return total;
+    }
+
+    // 计算价差：sell1和buy1的价差（取YES和NO中的最小值）
+    function calculateSpread(yesDepth, noDepth) {
+        let spreads = [];
+        if (yesDepth && yesDepth.sell1 && yesDepth.sell1.p && yesDepth.buy1 && yesDepth.buy1.p) {
+            spreads.push(yesDepth.sell1.p - yesDepth.buy1.p);
+        }
+        if (noDepth && noDepth.sell1 && noDepth.sell1.p && noDepth.buy1 && noDepth.buy1.p) {
+            spreads.push(noDepth.sell1.p - noDepth.buy1.p);
+        }
+        return spreads.length > 0 ? Math.min(...spreads) : Infinity;
+    }
+
+    const renderProDepth = (depth) => {
+        // 确保depth对象存在
+        if (!depth) {
+            return '<div class="depth-pro-table"><div style="text-align:center;color:var(--text-sub);padding:10px;">暂无数据</div></div>';
+        }
+        
+        const spreadVal = (depth.sell1?.p && depth.buy1?.p) ? ((depth.sell1.p - depth.buy1.p).toFixed(1)) : '-';
+        return `
+            <div class="depth-pro-table">
+                <div class="depth-head align-left">${t('depth_price')}</div>
+                <div class="depth-head align-right">${t('depth_size')}</div>
+                <div class="depth-head align-right">${t('depth_total')}</div>
+
+                <div class="val-ask align-left">${fmtPrice(depth.sell1?.p)}</div>
+                <div class="val-size align-right">${fmtSize(depth.sell1?.s)}</div>
+                <div class="val-total align-right">${fmtTotal(depth.sell1?.p, depth.sell1?.s)}</div>
+
+                <div class="spread-row"><span>${t('depth_spread')}</span><span class="spread-val">${spreadVal}</span></div>
+
+                <div class="val-bid align-left">${fmtPrice(depth.buy1?.p)}</div>
+                <div class="val-size align-right">${fmtSize(depth.buy1?.s)}</div>
+                <div class="val-total align-right">${fmtTotal(depth.buy1?.p, depth.buy1?.s)}</div>
+            </div>
+        `;
+    };
+
+    async function loadDepthForPair(qid, yesPos, noPos, containerYes, containerNo, showLoading = false) {
+        try {
+            // 数据加载完成后一次性更新
+            // 如果容器中已有数据（不是"加载中"），直接更新，不显示加载中
+            // 如果是首次加载（有"加载中"），等待数据加载完成后替换为数据
+            const [yesDepth, noDepth] = await Promise.all([fetchOrderBook(qid, yesPos, 0), fetchOrderBook(qid, noPos, 1)]);
+            
+            if(containerYes) {
+                // 直接更新数据，如果之前有数据就不显示加载中，如果是首次加载就替换"加载中"
+                containerYes.innerHTML = renderProDepth(yesDepth);
+                if (yesDepth.sell1 && yesDepth.sell1.p) {
+                    const btnPriceEl = containerYes.closest('.split-block').querySelector('.block-btn span:last-child');
+                    if (btnPriceEl) btnPriceEl.innerText = yesDepth.sell1.p.toFixed(1);
+                }
+            }
+            if(containerNo) {
+                // 直接更新数据，如果之前有数据就不显示加载中，如果是首次加载就替换"加载中"
+                containerNo.innerHTML = renderProDepth(noDepth);
+                if (noDepth.sell1 && noDepth.sell1.p) {
+                    const btnPriceEl = containerNo.closest('.split-block').querySelector('.block-btn span:last-child');
+                    if (btnPriceEl) btnPriceEl.innerText = noDepth.sell1.p.toFixed(1);
+                }
+            }
+        } catch (error) {
+            console.error('loadDepthForPair error:', error);
+            // 如果加载失败，确保移除"加载中"文字
+            if(containerYes && containerYes.querySelector('.loading-text')) {
+                containerYes.innerHTML = '<div class="depth-pro-table"><div style="text-align:center;color:var(--text-sub);padding:10px;">加载失败</div></div>';
+            }
+            if(containerNo && containerNo.querySelector('.loading-text')) {
+                containerNo.innerHTML = '<div class="depth-pro-table"><div style="text-align:center;color:var(--text-sub);padding:10px;">加载失败</div></div>';
+            }
+        }
+    }
+
+    async function loadBinaryDepth(wrapper) {
+        // No loading flag check here, because we want to allow refreshing
+        const { qid, yes, no } = wrapper.dataset;
+        const containerYes = wrapper.querySelector('.depth-yes');
+        const containerNo = wrapper.querySelector('.depth-no');
+        
+        // 确保容器存在
+        if (!containerYes || !containerNo) {
+            console.warn('loadBinaryDepth: containers not found', { qid, yes, no, containerYes, containerNo });
+            return;
+        }
+        
+        await loadDepthForPair(qid, yes, no, containerYes, containerNo);
+    }
+
+    // --- Intersection Observer & Interval Logic ---
+    function initObserver() {
+        if (observer) observer.disconnect();
+
+        observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const target = entry.target;
+                if (entry.isIntersecting) {
+                    // 检查是否已经加载过数据（容器中没有"加载中"文字）
+                    const containerYes = target.querySelector('.depth-yes');
+                    const containerNo = target.querySelector('.depth-no');
+                    const hasData = containerYes && !containerYes.querySelector('.loading-text') && 
+                                   containerNo && !containerNo.querySelector('.loading-text');
+                    
+                    if (!hasData) {
+                        // 首次加载：加载数据
+                        loadBinaryDepth(target);
+                    }
+                    // 启动刷新（无论是否首次加载）
+                    startRefresh(target);
+                } else {
+                    // Exit viewport: Stop interval
+                    stopRefresh(target);
+                }
+            });
+        }, { rootMargin: '200px 0px' }); // Preload slightly
+
+        // Observe all auto-loaders (Top 1 & Binary)
+        const autoLoaders = document.querySelectorAll('.auto-load-wrapper');
+        autoLoaders.forEach(el => observer.observe(el));
+        
+        // Note: Lazy loaders inside expanded groups are observed in toggleOptions
+    }
+
+    function startRefresh(el) {
+        if (el.refreshTimer) return; // Already running
+        el.refreshTimer = setInterval(() => {
+            // 检查元素是否仍然可见
+            if (el.offsetParent === null || !isElementVisible(el)) {
+                stopRefresh(el);
+                return;
+            }
+            // 刷新时直接更新数据，不显示加载中
+            loadBinaryDepth(el);
+        }, 5000); // 5 seconds
+    }
+
+    // 检查元素是否在视口中可见
+    function isElementVisible(el) {
+        const rect = el.getBoundingClientRect();
+        const windowHeight = window.innerHeight || document.documentElement.clientHeight;
+        const windowWidth = window.innerWidth || document.documentElement.clientWidth;
+        
+        return (
+            rect.top < windowHeight &&
+            rect.bottom > 0 &&
+            rect.left < windowWidth &&
+            rect.right > 0
+        );
+    }
+
+    function stopRefresh(el) {
+        if (el.refreshTimer) {
+            clearInterval(el.refreshTimer);
+            el.refreshTimer = null;
+        }
+    }
+
+    const renderSplitBlock = (item, isLazy = false) => {
+        const yesLbl = item.yesLabel || 'YES';
+        const yesPrice = toPercent(item.yesBuyPrice);
+        const noLbl = item.noLabel || 'NO';
+        const noPrice = toPercent(item.noBuyPrice);
+        const wrapperClass = isLazy ? 'lazy-depth-wrapper' : 'auto-load-wrapper';
+        const dataAttrs = `data-qid="${item.questionId}" data-yes="${item.yesPos}" data-no="${item.noPos}"`;
+
+        return `
+            <div class="split-wrapper ${wrapperClass}" ${dataAttrs}>
+                <div class="split-block theme-yes">
+                    <div class="block-btn"><span class="btn-label-small">${yesLbl}</span><span>${yesPrice}</span></div>
+                    <div class="block-depth depth-yes"><div class="loading-text">${t('msg_loading')}</div></div>
+                </div>
+                <div class="split-block theme-no">
+                    <div class="block-btn"><span class="btn-label-small">${noLbl}</span><span>${noPrice}</span></div>
+                    <div class="block-depth depth-no"><div class="loading-text">${t('msg_loading')}</div></div>
+                </div>
+            </div>
+        `;
+    };
+
+    function showRules(index) {
+        const item = currentRenderData[index];
+        document.getElementById('modalTitle').innerText = item.title || t('btn_rules');
+        document.getElementById('modalBody').innerText = (item && item.rules) ? item.rules : "No specific rules.";
+        document.getElementById('rulesModal').classList.add('show');
+    }
+    function closeRules() { document.getElementById('rulesModal').classList.remove('show'); }
+    
+
+    async function fetchAllData() {
+        const container = document.getElementById('list-container');
+        const progressBar = document.getElementById('progress-bar');
+        const limit = 12; // 每页Shares，从URL中获取
+
+        progressBar.style.width = '10%';
+        allMarketData = []; // 重置数据
+
+        try {
+            // 1. 加载第1页，立即显示
+            container.innerHTML = `<div class="loading">${t('msg_loading')}</div>`;
+            let res = await fetch(`${TRENDING_URL}&page=1`, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
+            
+            let json = await res.json();
+            
+            // 检查API错误响应
+            if (json.errno && json.errno !== 0) {
+                console.warn('fetchAllData error:', json.errno, json.errmsg);
+                container.innerHTML = `<div class="error-box"><h3>❌ API Error</h3><p>${json.errmsg || '请求失败'}</p></div>`;
+                progressBar.style.background = '#ef4444';
+                return;
+            }
+            
+            let list = json.result?.list || [];
+            let total = json.result?.total || 0;
+
+            allMarketData = allMarketData.concat(list);
+            
+            // 立即渲染第1页
+            renderList();
+            progressBar.style.width = '30%';
+
+            // 2. 加载第2页
+            if (total > limit) {
+                res = await fetch(`${TRENDING_URL}&page=2`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
+                
+                json = await res.json();
+                
+                // 检查API错误响应
+                if (json.errno && json.errno !== 0) {
+                    console.warn('fetchAllData page 2 error:', json.errno, json.errmsg);
+                    return;
+                }
+                
+                list = json.result?.list || [];
+                allMarketData = allMarketData.concat(list);
+                
+                // 更新显示
+                renderList();
+            }
+
+            // 3. 计算总页数并加载剩余所有页面
+            const lastPage = Math.ceil(total / limit);
+            if (lastPage > 2) {
+                // 加载第3页到最后一页的所有页面
+                const pagesToLoad = [];
+                for (let page = 3; page <= lastPage; page++) {
+                    pagesToLoad.push(page);
+                }
+                
+                // 并行加载所有剩余页面
+                const pagePromises = pagesToLoad.map(async (page) => {
+                    try {
+                        const pageRes = await fetch(`${TRENDING_URL}&page=${page}`, { cache: 'no-store' });
+                        if (!pageRes.ok) throw new Error(`HTTP Error: ${pageRes.status}`);
+                        
+                        const pageJson = await pageRes.json();
+                        
+                        // 检查API错误响应
+                        if (pageJson.errno && pageJson.errno !== 0) {
+                            console.warn(`fetchAllData page ${page} error:`, pageJson.errno, pageJson.errmsg);
+                            return null;
+                        }
+                        
+                        return pageJson.result?.list || [];
+                    } catch (error) {
+                        console.warn(`fetchAllData page ${page} fetch error:`, error);
+                        return null;
+                    }
+                });
+                
+                const pageResults = await Promise.all(pagePromises);
+                
+                // 合并所有页面的数据
+                pageResults.forEach(pageList => {
+                    if (pageList && pageList.length > 0) {
+                        allMarketData = allMarketData.concat(pageList);
+                    }
+                });
+                
+                // 更新显示
+                renderList();
+            }
+
+            // 4. 加载完所有页面后，开始加载订单簿数据
+            progressBar.style.width = '100%';
+            setTimeout(() => { document.getElementById('progress-container').style.opacity = '0'; }, 500);
+            
+            // 启动订单簿观察器（此时所有列表数据已加载完成）
+            setTimeout(() => {
+                initObserver();
+            }, 100);
+
+        } catch (error) {
+            console.error(error);
+            container.innerHTML = `<div class="error-box"><h3>❌ Data Load Failed</h3><p>${error.message}</p></div>`;
+            progressBar.style.background = '#ef4444';
+        }
+    }
+
+    function getMaxProb(item) {
+        if (item.childList && item.childList.length > 0) {
+            // 对于多选项市场，找出所有子选项中胜率最高的那个选项的胜率
+            // 这个胜率应该与显示为皇冠的选项的胜率一致
+            const maxProbs = item.childList.map(c => {
+                const yes = parseFloat(c.yesBuyPrice) || 0;
+                const no = parseFloat(c.noBuyPrice) || 0;
+                return Math.max(yes, no);
+            });
+            // 返回所有子选项中最高的胜率（即皇冠选项的胜率）
+            return maxProbs.length > 0 ? Math.max(...maxProbs) : 0;
+        }
+        // 对于单选项市场，取yesBuyPrice和noBuyPrice的最大值
+        const yes = parseFloat(item.yesBuyPrice) || 0;
+        const no = parseFloat(item.noBuyPrice) || 0;
+        return Math.max(yes, no);
+    }
+
+    // 排序多选项市场的子选项
+    async function sortGroupChildren(children, sortMode, topicId, index) {
+        if (sortMode === 'prob') {
+            // 按胜率排序（默认）
+            return children.sort((a, b) => {
+                const certA = Math.max(parseFloat(a.yesBuyPrice)||0, parseFloat(a.noBuyPrice)||0);
+                const certB = Math.max(parseFloat(b.yesBuyPrice)||0, parseFloat(b.noBuyPrice)||0);
+                return certB - certA;
+            });
+        }
+        
+        // 需要获取订单簿数据来排序
+        const childrenWithDepth = [];
+        for (let child of children) {
+            const [yesDepth, noDepth] = await Promise.all([
+                fetchOrderBook(child.questionId, child.yesPos, 0),
+                fetchOrderBook(child.questionId, child.noPos, 1)
+            ]);
+            const depth = calculateDepth(yesDepth, noDepth);
+            const spread = calculateSpread(yesDepth, noDepth);
+            childrenWithDepth.push({ ...child, _depth: depth, _spread: spread });
+        }
+        
+        if (sortMode === 'depth') {
+            return childrenWithDepth.sort((a, b) => b._depth - a._depth);
+        } else if (sortMode === 'spread') {
+            return childrenWithDepth.sort((a, b) => a._spread - b._spread);
+        }
+        
+        return children;
+    }
+
+    // 重新渲染多选项市场的子选项
+    async function reorderGroupOptions(topicId, index, sortMode) {
+        const item = currentRenderData[index];
+        if (!item || !item.childList) return;
+        
+        const expandId = `group-${item.topicId}-${index}`;
+        const container = document.getElementById(expandId);
+        if (!container) return;
+        const actionWrapper = container.closest('.action-wrapper');
+        if (!actionWrapper) return;
+        
+        // 显示加载状态
+        const expandContainer = document.getElementById(expandId);
+        const wasExpanded = expandContainer && expandContainer.classList.contains('show');
+        if (expandContainer) {
+            expandContainer.innerHTML = `<div class="loading-text">${t('msg_loading')}</div>`;
+        }
+        
+        // 排序所有子选项
+        const sortedChildren = await sortGroupChildren([...item.childList], sortMode, item.topicId, index);
+        
+        const top = sortedChildren[0];
+        const others = sortedChildren.slice(1);
+        const imgUrl = item.thumbnailUrl || 'https://via.placeholder.com/44';
+        
+        // 更新主选项（顶部显示的选项）
+        const topImg = top.thumbnailUrl || imgUrl;
+        const topInfoHtml = `
+            <div class="option-header">
+                <svg class="icon-crown" viewBox="0 0 24 24"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+                <img src="${topImg}" class="option-img" onerror="this.style.display='none'">
+                <span class="option-title">${top.title}</span>
+            </div>
+        `;
+        
+        // 更新顶部信息
+        const topHeader = actionWrapper.querySelector('.option-header');
+        if (topHeader) {
+            topHeader.outerHTML = topInfoHtml;
+        }
+        
+        // 更新主选项的订单簿块
+        const topBlock = actionWrapper.querySelector('.split-wrapper.auto-load-wrapper');
+        if (topBlock) {
+            // 更新数据属性
+            topBlock.setAttribute('data-qid', top.questionId);
+            topBlock.setAttribute('data-yes', top.yesPos);
+            topBlock.setAttribute('data-no', top.noPos);
+            // 更新价格显示
+            const yesPrice = toPercent(top.yesBuyPrice);
+            const noPrice = toPercent(top.noBuyPrice);
+            const yesLbl = top.yesLabel || 'YES';
+            const noLbl = top.noLabel || 'NO';
+            topBlock.innerHTML = `
+                <div class="split-block theme-yes">
+                    <div class="block-btn"><span class="btn-label-small">${yesLbl}</span><span>${yesPrice}</span></div>
+                    <div class="block-depth depth-yes"><div class="loading-text">${t('msg_loading')}</div></div>
+                </div>
+                <div class="split-block theme-no">
+                    <div class="block-btn"><span class="btn-label-small">${noLbl}</span><span>${noPrice}</span></div>
+                    <div class="block-depth depth-no"><div class="loading-text">${t('msg_loading')}</div></div>
+                </div>
+            `;
+            // 立即加载订单簿
+            loadBinaryDepth(topBlock);
+        }
+        
+        // 更新其他选项
+        const othersHtml = others.map(child => `
+            <div class="expand-item-row">
+                <div class="option-header">
+                    <img src="${child.thumbnailUrl || imgUrl}" class="option-img">
+                    <span class="option-title">${child.title}</span>
+                </div>
+                ${renderSplitBlock(child, true)}
+            </div>
+        `).join('');
+        
+        if (expandContainer) {
+            expandContainer.innerHTML = othersHtml;
+            if (wasExpanded) {
+                expandContainer.classList.add('show');
+                expandContainer.style.display = 'flex';
+            }
+        }
+        
+        // 重新观察新的元素
+        const wrappers = actionWrapper.querySelectorAll('.lazy-depth-wrapper');
+        if (observer) {
+            wrappers.forEach(el => observer.observe(el));
+        }
+        
+        // 更新展开按钮的计数
+        const toggleBtn = actionWrapper.querySelector('.btn-toggle-options');
+        if (toggleBtn) {
+            toggleBtn.dataset.count = others.length;
+            if (wasExpanded) {
+                toggleBtn.innerHTML = `${t('btn_show_less')} <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>`;
+                toggleBtn.classList.add('open');
+            } else {
+                toggleBtn.innerHTML = `${t('btn_show_more')} (${others.length}) <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>`;
+                toggleBtn.classList.remove('open');
+            }
+        }
+    }
+
+    async function renderList() {
+        const container = document.getElementById('list-container');
+        const sortMode = document.getElementById('sort-select').value;
+        const searchTerm = document.getElementById('search-input').value.toLowerCase();
+
+        currentRenderData = allMarketData.filter(item => {
+            return item.title.toLowerCase().includes(searchTerm);
+        });
+
+        currentRenderData.sort((a, b) => {
+            const v24a = parseFloat(a.volume24h) || 0; const v24b = parseFloat(b.volume24h) || 0;
+            const v7da = parseFloat(a.volume7d) || 0; const v7db = parseFloat(b.volume7d) || 0;
+            const vTota = parseFloat(a.volume) || 0; const vTotb = parseFloat(b.volume) || 0;
+            const timeA = Number(a.createTime) || 0; const timeB = Number(b.createTime) || 0;
+            const endA = (a.cutoffTime > 0) ? a.cutoffTime : 99999999999; 
+            const endB = (b.cutoffTime > 0) ? b.cutoffTime : 99999999999;
+            const probA = getMaxProb(a); const probB = getMaxProb(b);
+
+            if (sortMode === 'vol_24h') return v24b - v24a;
+            if (sortMode === 'vol_7d') return v7db - v7da;
+            if (sortMode === 'vol_total') return vTotb - vTota;
+            if (sortMode === 'newest') return timeB - timeA;
+            if (sortMode === 'oldest') return timeA - timeB;
+            if (sortMode === 'end_soon') return endA - endB;
+            if (sortMode === 'end_late') return endB - endA;
+            if (sortMode === 'prob_desc') return probB - probA;
+        });
+
+        if (currentRenderData.length === 0) {
+            container.innerHTML = `<div class="loading">${t('msg_no_data')}</div>`;
+            return;
+        }
+
+        let html = '';
+        currentRenderData.forEach((item, index) => {
+            const isGroup = item.childList && item.childList.length > 0;
+            const imgUrl = item.thumbnailUrl || 'https://via.placeholder.com/44';
+            let detailUrl = `https://app.opinion.trade/detail?topicId=${item.topicId}${isGroup ? '&type=multi' : ''}`;
+            let tags = (item.labelName || []).map(t => `<span class="tag">${t}</span>`).join('');
+            
+            let colActionHtml = '';
+
+            let displayVol = item.volume24h; 
+            let displayLabel = t('vol_label_24h');
+            if (sortMode === 'vol_7d') { displayVol = item.volume7d; displayLabel = t('vol_label_7d'); }
+            if (sortMode === 'vol_total') { displayVol = item.volume; displayLabel = t('vol_label_total'); }
+
+            if (isGroup) {
+                // 根据全局排序模式决定子选项的排序方式
+                // 如果全局按胜率排序，则子选项也按胜率排序；否则按深度排序
+                const children = [...item.childList].sort((a, b) => {
+                    const certA = Math.max(parseFloat(a.yesBuyPrice)||0, parseFloat(a.noBuyPrice)||0);
+                    const certB = Math.max(parseFloat(b.yesBuyPrice)||0, parseFloat(b.noBuyPrice)||0);
+                    return certB - certA;
+                });
+
+                const top = children[0];
+                const others = children.slice(1); 
+                const expandId = `group-${item.topicId}-${index}`;
+                const sortSelectId = `group-sort-${item.topicId}-${index}`;
+
+                const topImg = top.thumbnailUrl || imgUrl;
+                const topInfoHtml = `
+                    <div class="option-header">
+                        <svg class="icon-crown" viewBox="0 0 24 24"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+                        <img src="${topImg}" class="option-img" onerror="this.style.display='none'">
+                        <span class="option-title">${top.title}</span>
+                    </div>
+                `;
+
+                const othersHtml = others.map(child => `
+                    <div class="expand-item-row">
+                        <div class="option-header">
+                            <img src="${child.thumbnailUrl || imgUrl}" class="option-img">
+                            <span class="option-title">${child.title}</span>
+                        </div>
+                        ${renderSplitBlock(child, true)}
+                    </div>
+                `).join('');
+
+                // 如果全局按胜率排序，默认选择胜率排序；否则默认选择深度排序
+                const defaultSortMode = sortMode === 'prob_desc' ? 'prob' : 'depth';
+                const probSelected = defaultSortMode === 'prob' ? 'selected' : '';
+                const depthSelected = defaultSortMode === 'depth' ? 'selected' : '';
+
+                colActionHtml = `
+                    <div class="group-controls-row">
+                        <div class="group-sort-control">
+                            <span class="group-sort-label">${t('group_sort_label')}:</span>
+                            <select id="${sortSelectId}" class="group-sort-select" onchange="reorderGroupOptions(${item.topicId}, ${index}, this.value)">
+                                <option value="prob" ${probSelected}>${t('group_sort_prob')}</option>
+                                <option value="depth" ${depthSelected}>${t('group_sort_depth')}</option>
+                                <option value="spread">${t('group_sort_spread')}</option>
+                            </select>
+                        </div>
+                        <div class="btn-toggle-options-wrapper">
+                            <button class="btn-toggle-options" data-count="${others.length}" onclick="toggleOptions(this, '${expandId}')">
+                                ${t('btn_show_more')} (${others.length})
+                                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    ${topInfoHtml}
+                    ${renderSplitBlock(top, false)}
+                    <div id="${expandId}" class="expand-container" data-topic-id="${item.topicId}" data-index="${index}">${othersHtml}</div>
+                `;
+            } else {
+                colActionHtml = renderSplitBlock(item, false);
+            }
+
+            const rankClass = index < 3 ? 'rank-top' : '';
+            const safeTitle = item.title.replace(/'/g, "\\'");
+
+            html += `
+                <div class="table-row">
+                    <div class="col-rank ${rankClass}">#${index + 1}</div>
+                    <div class="col-main">
+                        <img src="${imgUrl}" class="market-icon" onerror="this.src='https://via.placeholder.com/44'">
+                        <div class="title-group">
+                            <div class="market-title-row">
+                                <div class="market-title" title="${item.title}">${item.title}</div>
+                                <button class="icon-btn" onclick="copyTitle('${safeTitle}', this)" title="Copy">
+                                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                </button>
+                                <a href="${detailUrl}" target="_blank" class="icon-btn" title="Link">
+                                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                                </a>
+                                <a href="https://polymarket.com/search?_q=${encodeURIComponent(item.title)}" target="_blank" class="icon-btn" title="在polymarket上搜索">
+                                    <img src="https://polymarket.com/icons/favicon-32x32.png" alt="Polymarket" style="width: 18px; height: 18px; object-fit: contain;">
+                                </a>
+                            </div>
+                            <div class="meta-row">
+                                <div class="tags">${tags}</div>
+                                <button class="btn-rules-trigger" onclick="showRules(${index})"><span>📄</span> ${t('btn_rules')}</button>
+                            </div>
+                            <div class="vol-row">
+                                <div class="vol-tag">💰 ${displayLabel}: <span class="vol-val-highlight">${formatVolume(displayVol)}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-actions">
+                        <div class="action-wrapper" data-topic-id="${item.topicId}" data-index="${index}">
+                            ${colActionHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+
+        // 渲染完成后，重新启动观察器以加载订单簿数据
+        // 这对于搜索、排序等操作后重新渲染列表很重要
+        initObserver();
+        
+        // 如果全局按胜率排序，则所有多选项市场的子选项也按胜率排序
+        // 否则，异步按深度排序所有多选项市场（默认排序）
+        if (sortMode === 'prob_desc') {
+            // 按胜率排序时，子选项已经按胜率排序了，不需要再次排序
+            // 但需要确保所有多选项市场的排序选择器都设置为"prob"
+            setTimeout(() => {
+                currentRenderData.forEach((item, idx) => {
+                    if (item && item.childList && item.childList.length > 0) {
+                        const sortSelectId = `group-sort-${item.topicId}-${idx}`;
+                        const selectEl = document.getElementById(sortSelectId);
+                        if (selectEl) {
+                            selectEl.value = 'prob';
+                        }
+                    }
+                });
+            }, 100);
+        } else {
+            // 其他排序模式时，异步按深度排序所有多选项市场（默认排序）
+            setTimeout(async () => {
+                for (let i = 0; i < currentRenderData.length; i++) {
+                    const item = currentRenderData[i];
+                    if (item && item.childList && item.childList.length > 0) {
+                        await reorderGroupOptions(item.topicId, i, 'depth');
+                    }
+                }
+            }, 100);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        applyTheme();
+        applyLanguage();
+        fetchAllData();
+    });
+    document.addEventListener('keydown', function(event) { 
+        if (event.key === "Escape") {
+            closeRules();
+        }
+    });
+</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-54SGYVF617"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-54SGYVF617');
+</script>
+</body>
+</html>
